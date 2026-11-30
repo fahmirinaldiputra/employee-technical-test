@@ -127,3 +127,38 @@ npm run dev
 ```
 
 Frontend jalan di `http://localhost:5173`, backend di `http://localhost:8000`.
+
+---
+
+## Ringkasan Implementasi (`fahmi-test`)
+
+Dikerjakan oleh **fahmirinaldiputra** (`fahmirinaldi3011@gmail.com`).
+
+### Yang Telah Dikerjakan
+
+1. **Backend (`backend/`)**
+   - **`POST /api/analyze`** ([`backend/main.py`](backend/main.py)): Menerima `{ "report_text": "..." }`, memvalidasi input kosong/invalid (mengembalikan `HTTP 400`), dan mengembalikan JSON terstruktur (`project`, `completed`, `in_progress`, `pending`, `blockers`).
+   - **`POST /api/analyze-pdf`** ([`backend/main.py`](backend/main.py), [`backend/pdf_utils.py`](backend/pdf_utils.py)): Mendukung upload laporan dalam format `.pdf` (validasi ekstensi/MIME, maks 5 MB, ekstraksi teks via `pypdf`).
+   - **Integrasi LLM & Reliabilitas** ([`backend/llm.py`](backend/llm.py), [`backend/config.py`](backend/config.py), [`backend/schemas.py`](backend/schemas.py)):
+     - System prompt anti-halusinasi (hanya mengekstrak fakta eksplisit dari laporan, `temperature: 0`, `response_format: {"type": "json_object"}`).
+     - Defensive JSON parsing (membersihkan markdown code fence jika ada) dan validasi ketat Pydantic.
+     - Retry 1x untuk timeout/error transien dan pemetaan error ke `HTTP 502` / `503`.
+     - Mendukung `LLM_MOCK_MODE=true` di `backend/.env` untuk simulasi/demo tanpa API key.
+   - **Health Check (`GET /health`)** & konfigurasi `CORSMiddleware` untuk `http://localhost:5173`.
+
+2. **Frontend (`frontend/`)**
+   - Form input laporan (`textarea`), tombol **Analyze**, **Load Sample**, dan **Clear** ([`frontend/src/App.tsx`](frontend/src/App.tsx), [`frontend/src/App.css`](frontend/src/App.css)).
+   - Input upload file `.pdf` yang otomatis mengarahkan request ke `POST /api/analyze-pdf`.
+   - Indikator loading state, error banner yang jelas, serta tampilan hasil per kategori (`Completed`, `In Progress`, `Pending`, `Blockers`) dan nama `Project`.
+   - Proxy `/api` ke `http://localhost:8000` di [`frontend/vite.config.ts`](frontend/vite.config.ts).
+
+3. **Pengujian (`backend/tests/test_analyze.py`)**
+   - 11 unit test `pytest` mencakup kasus sukses, `HTTP 400`, `HTTP 502`, `HTTP 503`, markdown-fenced JSON, mock mode, dan upload PDF.
+   - Menjalankan test:
+     ```bash
+     backend\.venv\Scripts\pytest.exe backend\tests\test_analyze.py -v
+     ```
+   - Build frontend:
+     ```bash
+     npm --prefix frontend run build
+     ```
